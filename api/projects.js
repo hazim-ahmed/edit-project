@@ -6,7 +6,7 @@ export default async function handler(req,res){
  const {GH_REPO,GH_TOKEN,GH_BRANCH='main',ADMIN_PASSWORD}=process.env
  const remote=!!(GH_REPO&&GH_TOKEN)
  const key=req.headers.authorization
- const admin=!!(ADMIN_PASSWORD?.length>=12&&key&&timingSafeEqual(hash(key),hash('Bearer '+Buffer.from(ADMIN_PASSWORD).toString('base64'))))
+ const admin=!!((ADMIN_PASSWORD?.length>=12||/^\d{6}$/.test(ADMIN_PASSWORD))&&key&&timingSafeEqual(hash(key),hash('Bearer '+Buffer.from(ADMIN_PASSWORD).toString('base64'))))
  if((key||req.method!=='GET')&&!admin)return res.status(403).json({})
  const url='https://api.github.com/repos/'+GH_REPO+'/contents/public/projects.json'
  const headers={Authorization:'Bearer '+GH_TOKEN,'User-Agent':'units-dashboard','Content-Type':'application/json'}
