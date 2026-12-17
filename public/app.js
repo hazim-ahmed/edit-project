@@ -1,0 +1,105 @@
+import {valid} from './schema.js'
+const $=s=>document.querySelector(s), labels=['متاح','محجوز','مباع'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const dialog=$('dialog'),form=$('form'),search=$('#search')
+let data,p,filter=-1,key='',remote=false,sha,timer,dirty=false
+const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+function tower(x,y,w,h){
+return `<g transform="translate(${x} ${y}) scale(${w/150} ${h/240})">
+<path fill="#173349" d="M0 35L96 0L150 23V260H0Z"/>
+<g transform="translate(0 35) skewY(-20)">${repeat(13,j=>`<rect y="${j*20}" width="96" height="4" fill="#e0c399"/>`+repeat(7,i=>`<rect x="${i*13+4}" y="${j*20+5}" width="10" height="13" fill="${['#45627a','#728a9a','#334d68','#ffda99','#537084'][(i*i+3*j+i*j)%5]}"/>`))}</g>
+<g transform="translate(96 0) skewY(23)">${repeat(13,j=>`<rect y="${j*20}" width="54" height="4" fill="#8e887d"/><rect x="6" y="${j*20+5}" width="40" height="12" fill="#10283e"/>`)}</g><path d="M0 260V35L96 0V260" fill="none" stroke="#ffe1ab" stroke-width="4"/></g>`
+}
+$('#art').innerHTML='<circle cx="302" cy="104" r="40" fill="#ffe6bb" opacity=".8"/>'+repeat(21,i=>`<rect x="${i*23}" y="${180-i*i%73}" width="22" height="160" fill="#385166" opacity=".42"/>`)+tower(248,119,128,173)+tower(85,18,184,260)+tower(-30,93,150,200)
+function notify(t){const o=$('output');o.textContent=t;o.hidden=false;clearTimeout(timer);timer=setTimeout(()=>o.hidden=true,4200)}
+async function api(method='GET',body){
+ const r=await fetch('/api/projects',{method,headers:{...(key?{Authorization:'Bearer '+key}:{}),'Content-Type':'application/json'},body:body&&JSON.stringify(body)})
+ if(!r.ok)throw Error(({403:'تحقق من كلمة المرور وإعداد ADMIN_PASSWORD',409:'تغيّرت البيانات. أعد تحميل الصفحة قبل التعديل.',413:'حجم الملف كبير جداً'})[r.status]||'تعذّر الاتصال بالمستودع، تحقق من إعدادات GitHub')
+ return r.json()
+}
+async function load(){
+ const r=await api()
+ const d=r.data||await (await fetch('/projects.json',{cache:'no-store'})).json()
+ if(!valid(d))throw Error('ملف المشاريع غير صالح')
+ data=d;sha=r.sha;remote=r.remote
+ p=data.find(x=>x.id===new URLSearchParams(location.search).get('project'))||data[0]
+ if(r.partial)notify('إعداد GitHub غير مكتمل')
+ render()
+}
+function render(){
+ $('#projects').innerHTML=data.map(x=>`<option ${x===p?'selected':''}>${esc(x.name)} · ${esc(x.id)}</option>`).join('')
+ $('#hero').innerHTML=`<span>مشروع رقم ${esc(p.id)}</span><h1>${esc(p.name)}</h1><p>${esc(p.district)}</p>${p.map?'<a target="_blank" rel="noopener" href="'+esc(p.map)+'">موقع المشروع على الخريطة</a>':''}`
+ $('#login').textContent=key?'خروج الإدارة':'دخول الإدارة'
+ $('#tools').innerHTML=key?`<button class="primary" id="add">＋ إضافة مشروع</button><button id="edit">تعديل المشروع</button><button id="new">إضافة وحدة</button><button id="export">تصدير JSON</button><button id="import">استيراد JSON</button>${remote?'':'<p>وضع يدوي · '+(dirty?'تعديلات غير منشورة. ':'')+'صدّر الملف واستبدل public/projects.json ثم أعد النشر لحفظ التعديلات.</p>'}`:''
+ if(key){
+ $('#add').onclick=()=>project()
+ $('#edit').onclick=()=>project(p)
+ $('#new').onclick=()=>unit()
+ $('#export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='projects.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ $('#import').onclick=()=>$('#upload').click()
+ }
+ $('#stats').innerHTML=[-1,0,1,2].map(i=>`<button aria-pressed="${filter===i}" class="stat s${i} ${filter===i?'active':''}"><i>${['▦','✓','◷','×'][i+1]}</i>${labels[i]||'كل الوحدات'}<strong>${p.units.filter(u=>i<0||u.s===i).length}</strong></button>`).join('')
+ document.querySelectorAll('.stat').forEach((el,i)=>el.onclick=()=>{filter=i-1;render()})
+ rows()
+}
+function rows(){
+ const list=p.units.filter(u=>(filter<0||u.s===filter)&&String(u.n).includes(search.value.trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)))).sort((a,b)=>b.f-a.f||b.n-a.n)
+ $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>`<div class="floor"><strong>الدور ${['','الأول','الثاني','الثالث','الرابع','الخامس','السادس'][f]||f}</strong><div class="grid">${list.filter(u=>u.f===f).map(u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}</em></button>`).join('')}</div></div>`).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
+ document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
+}
+const rooms=n=>n===1?'غرفة واحدة':n===2?'غرفتان':n+' '+(n<=10?'غرف':'غرفة')
+search.oninput=rows
+function select(x){p=x;filter=-1;search.value='';history.replaceState(null,'','?project='+encodeURIComponent(p.id));render()}
+$('#projects').onchange=e=>select(data[e.target.selectedIndex])
+$('#share').onclick=async()=>{const link=location.origin+'/?project='+encodeURIComponent(p.id);try{await navigator.clipboard.writeText(link);notify('تم نسخ رابط العرض فقط')}catch{prompt('رابط العرض',link)}}
+function modal(title,fields,save,label='حفظ'){
+ form.innerHTML='<h2>'+title+'</h2>'+fields+'<div id="error" role="alert"></div><div class="line">'+(save?'<button class="primary">'+label+'</button>':'')+'<button type="button">إغلاق</button></div>'
+ form.querySelector('[type=button]').onclick=()=>dialog.close()
+ form.onsubmit=async e=>{e.preventDefault();if(!save)return
+ const values=Object.fromEntries(new FormData(form))
+ form.querySelectorAll('button').forEach(b=>b.disabled=true)
+ dialog.oncancel=e=>e.preventDefault()
+ try{await save(values);dialog.close()}catch(err){$('#error').textContent=err.message}
+ finally{dialog.oncancel=null;form.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+ dialog.showModal()
+}
+function field(k,l,v='',type='text',extra='required'){return `<label>${l}<input name="${k}" value="${esc(v)}" type="${type}" ${extra}></label>`}
+$('#login').onclick=()=>{
+ if(key){if(!dirty||confirm('الخروج يلغي التعديلات اليدوية غير المرفوعة. هل صدّرت الملف؟')){dirty=false;location.reload()}return}
+ modal('دخول الإدارة',field('pass','كلمة المرور','','password'),async v=>{
+ key=btoa(Array.from(new TextEncoder().encode(v.pass),n=>String.fromCharCode(n)).join(''))
+ try{await load()}catch(e){key='';throw e}
+ form.reset()
+ },'دخول')
+}
+async function commit(next,index){
+ if(!valid(next))throw Error('راجع البيانات وتأكد من عدم تكرار رقم المشروع أو الوحدة ومن أن رابط الموقع يبدأ بـ https://')
+ if(remote)sha=(await api('PUT',{data:next,sha})).sha
+ else dirty=true
+ data=next;select(data[index]);notify(remote?'تم حفظ التعديلات':'تم التعديل مؤقتاً، صدّر الملف لحفظه')
+}
+function project(x){
+ modal(x?'تعديل المشروع':'إضافة مشروع',field('id','رقم المشروع',x?.id)+field('name','اسم المشروع',x?.name)+field('district','الحي أو المدينة',x?.district,'text','')+field('map','رابط الخريطة',x?.map,'url','')+(x?'':field('floors','عدد الأدوار',1,'number','required min=1 max=200')+field('count','عدد الوحدات في كل دور',4,'number','required min=0 max=50')+'<small>تبدأ الوحدات متاحة بمساحة 100 م² و3 غرف. اختر صفراً لإضافتها يدوياً.</small>'),v=>{
+ const next=structuredClone(data),i=x?data.indexOf(p):data.length
+ if(!x&&v.floors*v.count>2000)throw Error('الحد الأقصى 2000 وحدة عند الإنشاء')
+ next[i]={id:v.id.trim(),name:v.name.trim(),district:v.district.trim(),map:v.map.trim(),units:x?x.units:Array.from({length:v.count*v.floors},(_,j)=>({n:j+1,f:1+Math.floor(j/v.count),a:100,r:3,d:'',s:0}))}
+ return commit(next,i)
+ })
+}
+function unit(u){
+ if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · الدور ${u.f}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}</div>`)
+ const i=data.indexOf(p),j=u?p.units.indexOf(u):p.units.length
+ modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+field('f','الدور',u?.f??1,'number')+field('d','الواجهة',u?.d,'text','')+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),v=>{
+ const next=structuredClone(data)
+ if(v.remove)next[i].units.splice(j,1)
+ else next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,r:+v.r,d:v.d.trim(),s:+v.s}
+ return commit(next,i)
+ })
+}
+$('#upload').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return
+ try{const next=JSON.parse(await file.text());if(!valid(next))throw Error()
+ modal('استيراد المشاريع','سيتم استبدال جميع البيانات الحالية بمحتوى الملف ('+next.length+' مشاريع).',()=>commit(next,0),'تأكيد الاستبدال')
+ }catch{notify('ملف غير صالح، استخدم صيغة الملف المصدّر')}
+}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+load().catch(e=>$('#rows').textContent=e.message)
