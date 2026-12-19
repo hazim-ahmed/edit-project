@@ -16,7 +16,7 @@ await build({entryPoints:['reports/browser.js'],outfile:root+'/browser.js',bundl
 const canvas=createCanvas(1440,2160)
 const manifest={}
 for(const p of JSON.parse(fs.readFileSync('public/projects.json'))){
- const id=createHash('sha256').update("plan2:"+JSON.stringify(p)).digest('hex')
+ const id=createHash('sha256').update("plan3:"+JSON.stringify(p)).digest('hex')
  manifest[id]=await report(p,canvas,c=>c.toBuffer('image/png'),(i,bytes)=>fs.writeFileSync(root+'/'+id+(i?'-'+i+'.png':'.pdf'),bytes))
 }
 fs.writeFileSync(root+'/index.json',JSON.stringify(manifest))
