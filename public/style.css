@@ -25,3 +25,8 @@ dialog{max-height:92dvh;overflow-y:auto}
 .matches label{border-top:1px solid #cfdfdf}
 .matches small{display:block;color:#49636d;margin-top:4px;overflow-wrap:anywhere}
 .pattern[hidden]{display:none}
+#downloads{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;color:#355664}
+#downloads a{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#163849;color:white;padding:10px 15px;border:1px solid #163849}
+#downloads a:last-child{background:#edf5f4;color:#135852;border-color:#c4e0da}
+#downloads a:hover{filter:brightness(1.12)}
+@media(max-width:850px){#downloads{order:4;width:100%}#downloads a{flex:1 1 115px}}

@@ -25,6 +25,9 @@ http.createServer(async(req,res)=>{
  return res.json({sha:version(content)})
  }
  const file=path==='/'?'index.html':path.slice(1)
+ if(/^files\/(?:[a-zA-Z0-9-]+)\.(?:js|json|ttf|pdf|png)$/.test(file)&&fs.existsSync('public/'+file)){
+ res.setHeader('Content-Type',({js:'text/javascript',json:'application/json',ttf:'font/ttf',pdf:'application/pdf',png:'image/png'})[file.split('.').pop()]);return fs.createReadStream('public/'+file).pipe(res)
+ }
  if(!/^[a-z]+\.(html|js|css|json)$/.test(file)||!fs.existsSync('public/'+file)){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',({'js':'text/javascript','html':'text/html','css':'text/css','json':'application/json'})[file.split('.').pop()]+'; charset=utf-8')
  fs.createReadStream('public/'+file).pipe(res)

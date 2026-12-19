@@ -1,3 +1,4 @@
+import {downloads} from './downloads.js'
 import {height,annex,title,plan,displayOrder,matchingUnits,copySpecs} from './floors.js'
 import {valid} from './schema.js'
 const $=s=>document.querySelector(s), labels=['متاح','محجوز','مباع'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -27,6 +28,7 @@ async function load(){
  render()
 }
 function render(){
+ downloads(p)
  $('#projects').innerHTML=data.map(x=>`<option ${x===p?'selected':''}>${esc(x.name)} · ${esc(x.id)}</option>`).join('')
  $('#hero').innerHTML=`<span>مشروع رقم ${esc(p.id)}</span><h1>${esc(p.name)}</h1><p>${esc(p.district)}</p>${p.map?'<a target="_blank" rel="noopener" href="'+esc(p.map)+'">موقع المشروع على الخريطة</a>':''}`
  $('#login').textContent=key?'خروج الإدارة':'دخول الإدارة'

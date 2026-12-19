@@ -25,7 +25,7 @@ export default async function handler(req,res){
  if(!valid(data)||!sha)return res.status(400).json({})
  const bytes=Buffer.from(JSON.stringify(data,null,2))
  if(bytes.length>950000)return res.status(413).json({})
- const r=await fetch(url,{method:'PUT',headers,body:JSON.stringify({branch:GH_BRANCH,sha,content:bytes.toString('base64'),message:'Update units [skip ci]'})})
+ const r=await fetch(url,{method:'PUT',headers,body:JSON.stringify({branch:GH_BRANCH,sha,content:bytes.toString('base64'),message:'Update units and project downloads'})})
  if(!r.ok)return res.status([409,422].includes(r.status)?409:502).json({})
  return res.json({sha:(await r.json()).content.sha})
  }catch{return res.status(502).json({})}
