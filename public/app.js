@@ -44,7 +44,7 @@ function render(){
 }
 function rows(){
  const list=p.units.filter(u=>(filter<0||u.s===filter)&&String(u.n).includes(search.value.trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)))).sort(displayOrder)
- $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>`<div class="floor"><strong>${title(f,height(p),annex(p))}</strong><div class="grid" data-size="${p.units.filter(t=>t.f===f).length}">${list.filter(u=>u.f===f).map(u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}</em></button>`).join('')}</div></div>`).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
+ $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>`<div class="floor"><strong>${title(f,height(p),annex(p))}</strong><div class="grid" data-size="${p.units.filter(t=>t.f===f).length}">${list.filter(u=>u.f===f).map(u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</em></button>`).join('')}</div></div>`).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
  document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
 }
 const rooms=n=>n===1?'غرفة واحدة':n===2?'غرفتان':n+' '+(n<=10?'غرف':'غرفة')
@@ -136,13 +136,13 @@ function bindPattern(){
 }
 
 function unit(u){
- if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · ${title(u.f,height(p),annex(p))}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}</div>`)
+ if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · ${title(u.f,height(p),annex(p))}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</div>`)
  const i=data.indexOf(p),j=u?p.units.indexOf(u):p.units.length
- modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','list="directions"')+'<datalist id="directions">'+[...new Set([...p.units.map(t=>t.d),...['أمامية','خلفية'].flatMap(side=>['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية'].map(d=>side+' '+d))])].filter(Boolean).map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>'+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+patternFields(u)+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),v=>{
+ modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','list="directions"')+'<datalist id="directions">'+[...new Set([...p.units.map(t=>t.d),...['أمامية','خلفية'].flatMap(side=>['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية'].map(d=>side+' '+d))])].filter(Boolean).map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>'+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('roof','مساحة السطح بالمتر المربع (اختياري)',u?.roof,'number','min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+patternFields(u)+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),v=>{
  const next=structuredClone(data)
  next[i].floors=height(p);next[i].annex=annex(p)
  if(v.remove)next[i].units.splice(j,1)
- else next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,r:+v.r,d:v.d.trim(),s:+v.s}
+ else next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,...(v.roof?{roof:+v.roof}:{}),r:+v.r,d:v.d.trim(),s:+v.s}
  const selected=new Set(new FormData(form).getAll('match').map(Number))
  if(selected.size&&!v.remove&&u&&u.n===+v.n&&u.f===+v.f){
   if(!confirm('سيتم استبدال '+(v.specs==='all'?'الواجهة والمساحة وعدد الغرف':'الواجهة')+' في الوحدات '+[...selected].join('، ')+' دون تغيير حالاتها. هل تريد المتابعة؟'))throw Error('لم يتم الحفظ. يمكنك تعديل اختيارك.')
