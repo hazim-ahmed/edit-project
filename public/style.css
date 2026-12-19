@@ -30,3 +30,13 @@ dialog{max-height:92dvh;overflow-y:auto}
 #downloads a:last-child{background:#edf5f4;color:#135852;border-color:#c4e0da}
 #downloads a:hover{filter:brightness(1.12)}
 @media(max-width:850px){#downloads{order:4;width:100%}#downloads a{flex:1 1 115px}}
+.blueprint{display:grid;direction:rtl;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:9px}
+.stack{display:grid;grid-auto-rows:1fr;gap:9px;min-width:0}
+.stack .unit,.stack .slot{min-height:88px;min-width:0;width:100%}
+.stack .slot{background:#f6f8fa;border-radius:10px}
+@media(max-width:650px){
+ .blueprint,.stack{gap:5px}
+ .stack .unit{padding:7px 3px;font-size:14px;text-align:center}
+ .stack .unit span,.stack .unit em,.stack .unit small{float:none;display:block;font-size:13px;line-height:1.35}
+ .stack .unit small{margin:4px 0}
+}

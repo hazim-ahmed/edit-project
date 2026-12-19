@@ -1,3 +1,4 @@
+import {columns} from './layout.js'
 import {downloads} from './downloads.js'
 import {height,annex,title,plan,displayOrder,matchingUnits,copySpecs} from './floors.js'
 import {valid} from './schema.js'
@@ -46,7 +47,17 @@ function render(){
 }
 function rows(){
  const list=p.units.filter(u=>(filter<0||u.s===filter)&&String(u.n).includes(search.value.trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)))).sort(displayOrder)
- $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>`<div class="floor"><strong>${title(f,height(p),annex(p))}</strong><div class="grid" data-size="${p.units.filter(t=>t.f===f).length}">${list.filter(u=>u.f===f).map(u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</em></button>`).join('')}</div></div>`).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
+ const card=u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</em></button>`
+ const visible=new Set(list)
+ $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>{
+  const units=p.units.filter(u=>u.f===f)
+  const cols=columns(p,units)
+  const content=cols
+   ? '<div class="blueprint" style="--cols:'+cols.length+'">'+cols.map(col=>
+     '<div class="stack">'+col.map(u=>visible.has(u)?card(u):'<div class="slot" aria-hidden="true"></div>').join('')+'</div>').join('')+'</div>'
+   : '<div class="grid" data-size="'+units.length+'">'+list.filter(u=>u.f===f).map(card).join('')+'</div>'
+  return '<div class="floor"><strong>'+title(f,height(p),annex(p))+'</strong>'+content+'</div>'
+ }).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
  document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
 }
 const rooms=n=>n===1?'غرفة واحدة':n===2?'غرفتان':n+' '+(n<=10?'غرف':'غرفة')

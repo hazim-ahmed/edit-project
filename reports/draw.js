@@ -1,3 +1,4 @@
+import {columns} from '../public/layout.js'
 import qr from 'qrcode'
 const W=1440,H=2160,colors=['#20394a','#705200','#861822'],fills=['#ffffff','#ffed83','#ffb0ae'],dots=['#ffffff','#ffda00','#ed3037'],labels=['متاح','محجوز','مباع'],navy='#102f41',gold='#efd099',white='#ffffff'
 export function draw(canvas,p,grids,date,page,total){
@@ -53,11 +54,20 @@ box(1228,y,168,bh,19,top?'#245263':navy)
 text('الدور',1312,y+bh/2-(top?45:28),31,'#cee0e4','center','MEDIUM')
 text(['','الأول','الثاني','الثالث','الرابع','الخامس'][f]||f,1312,y+bh/2+(top?0:25),41,white,'center')
 if(top)text('الملحقات',1312,y+bh/2+46,29,gold,'center')
-units.forEach((u,i)=>{
-const row=Math.floor(i/cols),count=Math.min(cols,units.length-row*cols),w=(1169-(count-1)*gap)/count
-const x=1213-w-(i%cols)*(w+gap),v=y+row*(rh+gap),s=u.s,ink=colors[s],large=rh>200,extra=u.roof>0
+const layout=columns(p,units)
+const paint=(u,x,v,w,rh)=>{
+const s=u.s,ink=colors[s],large=rh>200,extra=u.roof>0
 
-box(x,v,w,rh,18,fills[s]);box(x+w-(large?104:77),v+9,large?88:62,large?66:43,12,ink)
+box(x,v,w,rh,18,fills[s])
+if(rh<112){
+ box(x+w-77,v+9,62,43,12,ink)
+ text(u.n,x+w-46,v+32,33,white,'center','BOLD',56)
+ text(labels[s],x+19,v+29,27,ink,'left')
+ text(u.d,x+w/2,v+30,29,navy,'center','BOLD',w-245)
+ text(u.a+' م²  ·  '+(u.r===1?'غرفة واحدة':u.r===2?'غرفتان':u.r+' غرف')+(u.roof?'  ·  سطح '+u.roof+' م²':''),x+w/2,v+rh-21,27,ink,'center','MEDIUM',w-26)
+ return
+}
+box(x+w-(large?104:77),v+9,large?88:62,large?66:43,12,ink)
 text(u.n,x+w-(large?60:46),v+(large?44:32),large?47:35,white,'center','BOLD',large?82:58)
 box(x+17,v+20,23,23,12,dots[s])
 text(labels[s],x+49,v+32,30,ink,'left')
@@ -65,6 +75,16 @@ let spec=u.a+' م²  ·  '+(u.r===1?'غرفة واحدة':u.r===2?'غرفتان'
 if(extra)spec+='  ·  سطح '+u.roof+' م²'
 if(u.d)text(u.d,x+w/2,v+rh*.58,large?43:30,navy,'center','BOLD',w-21)
 text(spec,x+w/2,v+rh*(u.d?.84:.54),large?37:28,ink,'center','MEDIUM',w-32)
+}
+if(layout){
+ const w=(1169-(layout.length-1)*gap)/layout.length
+ layout.forEach((col,i)=>{
+  const h=(bh-(col.length-1)*gap)/col.length
+  col.forEach((u,j)=>paint(u,1213-w-i*(w+gap),y+j*(h+gap),w,h))
+ })
+}else units.forEach((u,i)=>{
+ const row=Math.floor(i/cols),count=Math.min(cols,units.length-row*cols),w=(1169-(count-1)*gap)/count
+ paint(u,1213-w-(i%cols)*(w+gap),y+row*(rh+gap),w,rh)
 })
 y+=bh+22
 }

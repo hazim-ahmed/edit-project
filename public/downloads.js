@@ -6,7 +6,7 @@ function clear(){
  target.replaceChildren()
 }
 async function fingerprint(project){
- const bytes=new TextEncoder().encode(JSON.stringify(project))
+ const bytes=new TextEncoder().encode("plan2:"+JSON.stringify(project))
  const digest=await crypto.subtle.digest('SHA-256',bytes)
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
 }
