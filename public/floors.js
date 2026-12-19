@@ -23,3 +23,25 @@ export function plan(p,counts,last){
  if(removed.some(u=>u.s!==0))throw Error('لا يمكن تقليل العدد لأن الوحدات المستبعدة تشمل وحدة محجوزة أو مباعة. عدّل توزيع هذه الوحدات أولًا.')
  return {removed,layout:{floors:counts.length,annex:last,units:[...kept,...added].sort((a,b)=>a.n-b.n)}}
 }
+
+export const displayOrder=(a,b)=>b.f-a.f||a.n-b.n
+export function matchingUnits(project,source){
+ const top=height(project)-(annex(project)?1:0)
+ if(!source||source.f>top)return []
+ const levels=new Map()
+ for(const unit of [...project.units].sort(displayOrder)){
+  if(unit.f>top)continue
+  if(!levels.has(unit.f))levels.set(unit.f,[])
+  levels.get(unit.f).push(unit)
+ }
+ const position=levels.get(source.f)?.findIndex(unit=>unit.n===source.n)
+ if(!(position>=0))return []
+ return [...levels.values()].reverse().map(level=>level[position]).filter(unit=>unit&&unit.f!==source.f)
+}
+export function copySpecs(project,source,chosen,design){
+ for(const target of matchingUnits(project,source)){
+  if(!chosen.has(target.n))continue
+  target.d=source.d
+  if(design){target.a=source.a;target.r=source.r}
+ }
+}
