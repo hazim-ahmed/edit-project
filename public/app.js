@@ -1,3 +1,4 @@
+import {height,annex,title,plan} from './floors.js'
 import {valid} from './schema.js'
 const $=s=>document.querySelector(s), labels=['متاح','محجوز','مباع'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const dialog=$('dialog'),form=$('form'),search=$('#search')
@@ -43,7 +44,7 @@ function render(){
 }
 function rows(){
  const list=p.units.filter(u=>(filter<0||u.s===filter)&&String(u.n).includes(search.value.trim().replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)))).sort((a,b)=>b.f-a.f||b.n-a.n)
- $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>`<div class="floor"><strong>الدور ${['','الأول','الثاني','الثالث','الرابع','الخامس','السادس'][f]||f}</strong><div class="grid">${list.filter(u=>u.f===f).map(u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}</em></button>`).join('')}</div></div>`).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
+ $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>`<div class="floor"><strong>${title(f,height(p),annex(p))}</strong><div class="grid">${list.filter(u=>u.f===f).map(u=>`<button data-n="${u.n}" class="unit s${u.s}"><span>${labels[u.s]}</span>وحدة ${u.n}<small>${esc(u.d)}</small><em>${u.a} م² · ${rooms(u.r)}</em></button>`).join('')}</div></div>`).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
  document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
 }
 const rooms=n=>n===1?'غرفة واحدة':n===2?'غرفتان':n+' '+(n<=10?'غرف':'غرفة')
@@ -78,18 +79,39 @@ async function commit(next,index){
  data=next;select(data[index]);notify(remote?'تم حفظ التعديلات':'تم التعديل مؤقتاً، صدّر الملف لحفظه')
 }
 function project(x){
- modal(x?'تعديل المشروع':'إضافة مشروع',field('id','رقم المشروع',x?.id)+field('name','اسم المشروع',x?.name)+field('district','الحي أو المدينة',x?.district,'text','')+field('map','رابط الخريطة',x?.map,'url','')+(x?'':field('floors','عدد الأدوار',1,'number','required min=1 max=200')+field('count','عدد الوحدات في كل دور',4,'number','required min=0 max=50')+'<small>تبدأ الوحدات متاحة بمساحة 100 م² و3 غرف. اختر صفراً لإضافتها يدوياً.</small>'),v=>{
+ const top=height(x),last=annex(x),counts=Array.from({length:top},(_,j)=>x?x.units.filter(u=>u.f===j+1).length:4)
+ modal(x?'تعديل المشروع':'إضافة مشروع',field('id','رقم المشروع',x?.id)+field('name','اسم المشروع',x?.name)+field('district','الحي أو المدينة',x?.district,'text','')+field('map','رابط الخريطة',x?.map,'url','')+
+ '<section class="plan">'+field('floors','إجمالي الأدوار شاملًا الدور الأخير',top,'number','required min=1 max=200')+
+ '<label class="toggle"><input name="annex" type="checkbox" '+(last?'checked':'')+'> الدور الأخير ملحقات</label><div id="levels"></div><strong id="total"></strong><small>تبدأ الوحدات الجديدة متاحة بمساحة 100 م² و3 غرف. أدخل صفرًا لدور فارغ.</small></section>',v=>{
  const next=structuredClone(data),i=x?data.indexOf(p):data.length
- if(!x&&v.floors*v.count>2000)throw Error('الحد الأقصى 2000 وحدة عند الإنشاء')
- next[i]={id:v.id.trim(),name:v.name.trim(),district:v.district.trim(),map:v.map.trim(),units:x?x.units:Array.from({length:v.count*v.floors},(_,j)=>({n:j+1,f:1+Math.floor(j/v.count),a:100,r:3,d:'',s:0}))}
+ const {layout,removed}=plan(x,Array.from({length:+v.floors},(_,j)=>+v['level'+j]),!!v.annex)
+ if(removed.length&&!confirm('سيؤدي تقليل العدد إلى حذف الوحدات المتاحة التالية وبياناتها نهائيًا: '+removed.map(u=>u.n).join('، ')+' . هل تؤكد الحذف؟'))return Promise.reject(Error('أُلغي الحذف ولم تتغير بيانات المشروع.'))
+ next[i]={...x,id:v.id.trim(),name:v.name.trim(),district:v.district.trim(),map:v.map.trim(),...layout}
  return commit(next,i)
  })
+ const {floors,annex:box}=form.elements
+ function sum(){
+ const values=counts.slice(0,+floors.value)
+ $('#total').textContent='الإجمالي '+values.reduce((a,b)=>a+b,0)+' وحدة'+(box.checked?' · منها '+(values.at(-1)||0)+' ملحقات':'')
+ }
+ function draw(){
+ if(!floors.value||!floors.validity.valid)return
+ const n=+floors.value
+ $('#levels').innerHTML=Array.from({length:n},(_,j)=>{
+ counts[j]??=4
+ return field('level'+j,title(j+1,n,box.checked)+' · '+(box.checked&&j===n-1?'عدد الملحقات':'عدد الشقق'),counts[j],'number','required min=0 max=2000')
+ }).join('')
+ $('#levels').querySelectorAll('input').forEach((el,j)=>el.oninput=()=>{counts[j]=+el.value;sum()})
+ sum()
+ }
+ floors.oninput=draw;box.onchange=draw;draw()
 }
 function unit(u){
- if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · الدور ${u.f}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}</div>`)
+ if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · ${title(u.f,height(p),annex(p))}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}</div>`)
  const i=data.indexOf(p),j=u?p.units.indexOf(u):p.units.length
- modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+field('f','الدور',u?.f??1,'number')+field('d','الواجهة',u?.d,'text','')+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),v=>{
+ modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','')+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),v=>{
  const next=structuredClone(data)
+ next[i].floors=height(p);next[i].annex=annex(p)
  if(v.remove)next[i].units.splice(j,1)
  else next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,r:+v.r,d:v.d.trim(),s:+v.s}
  return commit(next,i)
