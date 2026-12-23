@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="استعرض وحدات مشاريع أبراج الرفاهية في جدة، وقارن المساحات وعدد الغرف وحالة كل وحدة.">
+  <title>كتالوج الوحدات | أبراج الرفاهية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="catalog.css">
+</head>
+<body>
+  <header class="topbar"><div class="wrap topbar-inner"><a class="brand" href="/">أبراج الرفاهية <span>للتطوير العقاري</span></a><nav aria-label="التنقل"><a href="/">مخطط الوحدات</a><a href="catalog.html" aria-current="page">كتالوج الوحدات</a></nav></div></header>
+  <main class="wrap">
+    <div class="intro"><div><p class="eyebrow">مشاريع أبراج الرفاهية · جدة</p><h1>اكتشف وحدتك القادمة</h1><p>تصفّح الوحدات حسب المشروع والحالة والمساحة، ثم اطّلع على مخطط المشروع وتفاصيل الوحدة.</p></div><div class="intro-icon" aria-hidden="true">⌂</div></div>
+    <div class="catalog-layout">
+      <aside class="projects-panel" aria-label="المشاريع"><h2>المشاريع</h2><label for="project-search" class="sr-only">ابحث باسم المشروع</label><input id="project-search" type="search" placeholder="ابحث باسم المشروع أو الحي"><div id="project-list" class="project-list"></div></aside>
+      <div class="content">
+        <section class="summary" aria-label="ملخص المشروع"><div><p class="eyebrow">كتالوج الوحدات</p><h2 id="project-title">جميع المشاريع</h2><p id="district-label">مشاريع سكنية في جدة</p></div><a id="project-plan" class="plan-link" href="/" hidden>عرض مخطط المشروع ←</a></section>
+        <div id="status-filters" class="stats" role="group" aria-label="تصفية حسب الحالة"></div>
+        <section class="filters" aria-label="خيارات البحث"><div class="filters-heading"><h2>تصفية النتائج</h2><button id="reset" type="button">إعادة ضبط ↺</button></div><div class="filter-fields">
+          <label>رقم الوحدة<input id="unit-search" type="search" inputmode="numeric" placeholder="ابحث برقم الوحدة"></label>
+          <label>الدور<select id="floor"><option value="">كل الأدوار</option></select></label>
+          <label>عدد الغرف<select id="rooms"><option value="">الكل</option></select></label>
+          <label>المساحة من (م²)<input id="area-min" type="number" min="0" step="any" placeholder="من"></label>
+          <label>المساحة إلى (م²)<input id="area-max" type="number" min="0" step="any" placeholder="إلى"></label>
+        </div></section>
+        <div class="results-head"><div><h2>الوحدات السكنية</h2><p id="result-count" role="status" aria-live="polite">جارٍ التحميل…</p><p id="data-source" class="data-source"></p></div><div class="view-switch" role="group" aria-label="طريقة العرض"><button type="button" data-view="cards" aria-pressed="true">بطاقات</button><button type="button" data-view="list" aria-pressed="false">قائمة</button></div></div>
+        <div id="units" class="units" aria-live="polite"></div>
+      </div>
+    </div>
+  </main>
+  <footer class="footer"><div class="wrap">أبراج الرفاهية القابضة · بيانات الحالة قابلة للتغير؛ تأكد من التوفر قبل اتخاذ قرار الشراء. تظهر مخططات الأدوار والوحدات بعد رفعها من الإدارة. <a href="https://wa.me/966539871839" target="_blank" rel="noopener noreferrer">استفسر عبر واتساب</a></div></footer>
+  <script type="module" src="catalog.js"></script>
+</body>
+</html>

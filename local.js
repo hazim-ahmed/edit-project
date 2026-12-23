@@ -1,10 +1,31 @@
 import http from 'node:http'
 import fs from 'node:fs'
 import handler from './api/projects.js'
+import {parsePlan,planBytes} from './api/plans.js'
 import {randomBytes} from 'node:crypto'
 process.env.ADMIN_PASSWORD ||= randomBytes(12).toString('hex')
 http.createServer(async(req,res)=>{
  const path=req.url.split('?')[0]
+ if(path==='/api/plans'){
+  res.status=n=>{res.statusCode=n;return res}
+  res.json=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
+  const plan=parsePlan(req)
+  if(!plan)return res.status(400).json({})
+  if(req.method==='POST'){
+   if(req.headers.authorization!=='Bearer '+Buffer.from(process.env.ADMIN_PASSWORD).toString('base64'))return res.status(403).json({})
+   let s='';for await(const c of req){s+=c;if(s.length>4200000)return res.status(413).json({})}
+   let content;try{content=JSON.parse(s).content}catch{return res.status(400).json({})}
+   const bytes=planBytes(content,plan.ext)
+   if(!bytes)return res.status(400).json({})
+   fs.mkdirSync('public/plans/'+plan.project,{recursive:true})
+   fs.writeFileSync('public/'+plan.file,bytes)
+   return res.json({url:`/api/plans?project=${plan.project}&kind=${plan.kind}&id=${plan.id}&ext=${plan.ext}`})
+  }
+  if(req.method!=='GET')return res.status(405).json({})
+  if(!fs.existsSync('public/'+plan.file))return res.status(404).json({})
+  res.setHeader('Content-Type',plan.mime);res.setHeader('X-Content-Type-Options','nosniff')
+  return fs.createReadStream('public/'+plan.file).pipe(res)
+ }
  if(path==='/api/projects'){
  res.status=n=>{res.statusCode=n;return res}
  res.json=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}

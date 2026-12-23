@@ -6,6 +6,19 @@ const $=s=>document.querySelector(s), labels=['متاح','محجوز','مباع'
 const dialog=$('dialog'),form=$('form'),search=$('#search')
 let data,p,filter=-1,key='',remote=false,sha,timer,dirty=false
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+const planLink=(url,label)=>url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`:''
+async function uploadPlan(file,kind,id){
+ if(!file)return null
+ const ext=file.name.split('.').pop().toLowerCase().replace('jpeg','jpg')
+ if(!['png','jpg','webp','pdf'].includes(ext)||file.size>3*1024*1024)throw Error('استخدم PNG أو JPG أو WebP أو PDF بحجم لا يتجاوز 3 ميغابايت')
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ let binary='';for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768))
+ const query=new URLSearchParams({project:p.id,kind,id:String(id),ext})
+ const response=await fetch('/api/plans?'+query,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({content:btoa(binary)})})
+ if(!response.ok)throw Error(response.status===503?'رفع المخططات غير مهيأ على الخادم':response.status===409?'تعارض أثناء حفظ المخطط؛ أعد المحاولة':'تعذر رفع الملف؛ تحقق من نوعه وحجمه واتصال المستودع')
+ return (await response.json()).url
+}
+function planInput(label,name,existing){return `<label>${label}<input type="file" name="${name}" accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"></label>${planLink(existing,'عرض المخطط الحالي')}`}
 function tower(x,y,w,h){
 return `<g transform="translate(${x} ${y}) scale(${w/150} ${h/240})">
 <path fill="#173349" d="M0 35L96 0L150 23V260H0Z"/>
@@ -52,13 +65,24 @@ function rows(){
  $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>{
   const units=p.units.filter(u=>u.f===f)
   const cols=columns(p,units)
-  const content=cols
+   const content=cols
    ? '<div class="blueprint" style="--cols:'+cols.length+'">'+cols.map(col=>
      '<div class="stack">'+col.map(u=>visible.has(u)?card(u):'<div class="slot" aria-hidden="true"></div>').join('')+'</div>').join('')+'</div>'
    : '<div class="grid" data-size="'+units.length+'">'+list.filter(u=>u.f===f).map(card).join('')+'</div>'
-  return '<div class="floor"><strong>'+title(f,height(p),annex(p))+'</strong>'+content+'</div>'
+   return '<div class="floor"><strong>'+title(f,height(p),annex(p))+'</strong>'+planLink(p.floorPlans?.[f],'عرض مخطط الدور')+(key?` <button type="button" class="floor-upload" data-floor="${f}">رفع مخطط الدور</button>`:'')+content+'</div>'
  }).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
- document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
+  document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
+  document.querySelectorAll('.floor-upload').forEach(el=>el.onclick=()=>floorPlan(+el.dataset.floor))
+}
+function floorPlan(f){
+ modal('مخطط '+title(f,height(p),annex(p)),planInput('ملف مخطط الدور','plan',p.floorPlans?.[f]),async()=>{
+  const file=form.elements.plan.files[0]
+  if(!file)throw Error('اختر ملف المخطط أولاً')
+  const url=await uploadPlan(file,'floor',f)
+  const next=structuredClone(data),i=data.indexOf(p)
+  next[i].floorPlans={...next[i].floorPlans,[f]:url}
+  await commit(next,i)
+ },'رفع وربط المخطط')
 }
 const rooms=n=>n===1?'غرفة واحدة':n===2?'غرفتان':n+' '+(n<=10?'غرف':'غرفة')
 search.oninput=rows
@@ -148,14 +172,18 @@ function bindPattern(){
  n.oninput=f.onchange=remove.onchange=reset
 }
 
-function unit(u){
- if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · ${title(u.f,height(p),annex(p))}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</div>`)
+ function unit(u){
+  if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · ${title(u.f,height(p),annex(p))}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</div>${planLink(u.plan,'عرض مخطط الوحدة')}${planLink(p.floorPlans?.[u.f],'عرض مخطط الدور')}`)
  const i=data.indexOf(p),j=u?p.units.indexOf(u):p.units.length
- modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','list="directions"')+'<datalist id="directions">'+[...new Set([...p.units.map(t=>t.d),...['أمامية','خلفية'].flatMap(side=>['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية'].map(d=>side+' '+d))])].filter(Boolean).map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>'+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('roof','مساحة السطح بالمتر المربع (اختياري)',u?.roof,'number','min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+patternFields(u)+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),v=>{
+  modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','list="directions"')+'<datalist id="directions">'+[...new Set([...p.units.map(t=>t.d),...['أمامية','خلفية'].flatMap(side=>['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية'].map(d=>side+' '+d))])].filter(Boolean).map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>'+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('roof','مساحة السطح بالمتر المربع (اختياري)',u?.roof,'number','min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+planInput('مخطط الوحدة (اختياري)','plan',u?.plan)+patternFields(u)+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),async v=>{
  const next=structuredClone(data)
  next[i].floors=height(p);next[i].annex=annex(p)
  if(v.remove)next[i].units.splice(j,1)
- else next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,...(v.roof?{roof:+v.roof}:{}),r:+v.r,d:v.d.trim(),s:+v.s}
+  else {
+   const file=form.elements.plan.files[0]
+   const uploaded=file?await uploadPlan(file,'unit',+v.n):null
+   next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,...(v.roof?{roof:+v.roof}:{}),r:+v.r,d:v.d.trim(),s:+v.s,...(uploaded||u?.plan?{plan:uploaded||u.plan}:{})}
+  }
  const selected=new Set(new FormData(form).getAll('match').map(Number))
  if(selected.size&&!v.remove&&u&&u.n===+v.n&&u.f===+v.f){
   if(!confirm('سيتم استبدال '+(v.specs==='all'?'الواجهة والمساحة وعدد الغرف':'الواجهة')+' في الوحدات '+[...selected].join('، ')+' دون تغيير حالاتها. هل تريد المتابعة؟'))throw Error('لم يتم الحفظ. يمكنك تعديل اختيارك.')
