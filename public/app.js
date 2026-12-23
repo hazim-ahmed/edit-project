@@ -69,7 +69,7 @@ function rows(){
    ? '<div class="blueprint" style="--cols:'+cols.length+'">'+cols.map(col=>
      '<div class="stack">'+col.map(u=>visible.has(u)?card(u):'<div class="slot" aria-hidden="true"></div>').join('')+'</div>').join('')+'</div>'
    : '<div class="grid" data-size="'+units.length+'">'+list.filter(u=>u.f===f).map(card).join('')+'</div>'
-   return '<div class="floor"><strong>'+title(f,height(p),annex(p))+'</strong>'+planLink(p.floorPlans?.[f],'عرض مخطط الدور')+(key?` <button type="button" class="floor-upload" data-floor="${f}">رفع مخطط الدور</button>`:'')+content+'</div>'
+    return '<div class="floor"><div class="floor-heading"><strong>'+title(f,height(p),annex(p))+'</strong><div class="floor-plan-actions">'+planLink(p.floorPlans?.[f],'عرض مخطط الدور')+(key?` <button type="button" class="floor-upload" data-floor="${f}">رفع مخطط الدور</button>`:'')+'</div></div>'+content+'</div>'
  }).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
   document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
   document.querySelectorAll('.floor-upload').forEach(el=>el.onclick=()=>floorPlan(+el.dataset.floor))
