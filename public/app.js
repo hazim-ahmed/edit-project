@@ -65,11 +65,14 @@ function rows(){
  $('#rows').innerHTML=[...new Set(list.map(u=>u.f))].map(f=>{
   const units=p.units.filter(u=>u.f===f)
   const cols=columns(p,units)
-   const content=cols
+  const content=cols
    ? '<div class="blueprint" style="--cols:'+cols.length+'">'+cols.map(col=>
      '<div class="stack">'+col.map(u=>visible.has(u)?card(u):'<div class="slot" aria-hidden="true"></div>').join('')+'</div>').join('')+'</div>'
    : '<div class="grid" data-size="'+units.length+'">'+list.filter(u=>u.f===f).map(card).join('')+'</div>'
-    return '<div class="floor"><div class="floor-heading"><strong>'+title(f,height(p),annex(p))+'</strong><div class="floor-plan-actions">'+planLink(p.floorPlans?.[f],'عرض مخطط الدور')+(key?` <button type="button" class="floor-upload" data-floor="${f}">رفع مخطط الدور</button>`:'')+'</div></div>'+content+'</div>'
+  const plan=planLink(p.floorPlans?.[f],'عرض مخطط الدور')
+  const upload=key?`<button type="button" class="floor-upload" data-floor="${f}">رفع مخطط الدور</button>`:''
+  const toolbar=plan||upload?`<div class="floor-toolbar">${plan}${upload}</div>`:''
+  return '<div class="floor"><div class="floor-side"><strong>'+title(f,height(p),annex(p))+'</strong></div><div class="floor-main">'+toolbar+content+'</div></div>'
  }).join('')||(p.units.length?'لا توجد وحدات مطابقة':'لم تُضف وحدات لهذا المشروع بعد')
   document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
   document.querySelectorAll('.floor-upload').forEach(el=>el.onclick=()=>floorPlan(+el.dataset.floor))
@@ -90,8 +93,8 @@ function select(x){p=x;filter=-1;search.value='';history.replaceState(null,'','?
 $('#projects').onchange=e=>select(data[e.target.selectedIndex])
 $('#share').onclick=async()=>{const link=location.origin+'/?project='+encodeURIComponent(p.id);try{await navigator.clipboard.writeText(link);notify('تم نسخ رابط العرض فقط')}catch{prompt('رابط العرض',link)}}
 function modal(title,fields,save,label='حفظ'){
- form.innerHTML='<h2>'+title+'</h2>'+fields+'<div id="error" role="alert"></div><div class="line">'+(save?'<button class="primary">'+label+'</button>':'')+'<button type="button">إغلاق</button></div>'
- form.querySelector('[type=button]').onclick=()=>dialog.close()
+  form.innerHTML='<header class="editor-modal-head"><div><span class="editor-kicker">أبراج الرفاهية · محرر المشروع</span><h2>'+title+'</h2></div><button type="button" class="editor-close" aria-label="إغلاق">×</button></header><div class="editor-modal-content">'+fields+'</div><div id="error" role="alert"></div><footer class="line editor-modal-actions">'+(save?'<button type="submit" class="primary">'+label+'</button>':'')+'<button type="button" class="editor-cancel">إلغاء</button></footer>'
+  form.querySelectorAll('.editor-close,.editor-cancel').forEach(button=>button.onclick=()=>dialog.close())
  form.onsubmit=async e=>{e.preventDefault();if(!save)return
  const values=Object.fromEntries(new FormData(form))
  form.querySelectorAll('button').forEach(b=>b.disabled=true)
@@ -116,14 +119,16 @@ async function commit(next,index){
  data=next;select(data[index]);notify(remote?'تم حفظ التعديلات':'تم التعديل مؤقتاً، صدّر الملف لحفظه')
 }
 function project(x){
- const top=height(x),last=annex(x),counts=Array.from({length:top},(_,j)=>x?x.units.filter(u=>u.f===j+1).length:4)
- modal(x?'تعديل المشروع':'إضافة مشروع',field('id','رقم المشروع',x?.id)+field('name','اسم المشروع',x?.name)+field('district','الحي أو المدينة',x?.district,'text','')+field('map','رابط الخريطة',x?.map,'url','')+
- '<section class="plan">'+field('floors','إجمالي الأدوار شاملًا الدور الأخير',top,'number','required min=1 max=200')+
- '<label class="toggle"><input name="annex" type="checkbox" '+(last?'checked':'')+'> الدور الأخير ملحقات</label><div id="levels"></div><strong id="total"></strong><small>تبدأ الوحدات الجديدة متاحة بمساحة 100 م² و3 غرف. أدخل صفرًا لدور فارغ.</small></section>',v=>{
+  const top=height(x),last=annex(x),counts=Array.from({length:top},(_,j)=>x?x.units.filter(u=>u.f===j+1).length:4)
+  if(x&&x.annex&&top>1)counts[top-1]=0
+  const preview=()=>'<aside class="editor-preview"><div class="editor-preview-title"><strong>معاينة المبنى المباشرة</strong><span>'+top+' أدوار · '+(x?.units.length||counts.reduce((a,b)=>a+b,0))+' وحدة</span></div><div class="editor-building"><div class="editor-building-meta"><strong>'+esc(x?.id||'—')+'</strong><span>'+esc(x?.name||'اسم المشروع')+' · '+esc(x?.district||'الحي أو المدينة')+'</span></div>'+Array.from({length:Math.min(top,12)},(_,j)=>{const floor=top-j,units=x?.units.filter(u=>u.f===floor)||[];const count=x?units.length:counts[floor-1]||0;return '<div class="editor-preview-floor"><span>'+title(floor,top,last)+'</span><div>'+Array.from({length:Math.min(count,8)},(_,i)=>'<i class="s'+(units[i]?.s??0)+'">'+(units[i]?.n??i+1)+'</i>').join('')+'</div></div>'}).join('')+'</div></aside>'
+ modal(x?'إعدادات المشروع '+x.id:'إضافة مشروع',`<div class="editor-project-layout">${preview()}<div class="editor-project-sections"><section class="editor-section"><h3>البيانات الأساسية</h3><div class="editor-fields">${field('id','رقم المشروع',x?.id)}${field('name','اسم المشروع',x?.name)}${field('district','الحي أو المدينة',x?.district,'text','')}${field('map','رابط الخريطة',x?.map,'url','')}</div></section><section class="editor-section"><h3>هيكل المبنى والأدوار</h3><div class="editor-fields">${field('floors','عدد الأدوار',top,'number','required min=1 max=200')}<label class="toggle"><input name="annex" type="checkbox" ${last?'checked':''}> الدور العلوي ملاحق</label></div><div id="levels"></div><strong id="total"></strong><p class="editor-help">تبدأ الوحدات الجديدة متاحة بمساحة 100 م² و3 غرف. أدخل صفرًا لدور فارغ.</p></section>${x?`<section class="editor-section"><h3>مخططات الأدوار</h3><p class="editor-help">ارفع مخططًا منفصلًا لكل دور، أو استبدل مخططه الحالي.</p><div class="editor-floor-plans">${Array.from({length:top},(_,j)=>{const f=j+1;return `<div class="editor-floor-plan-row"><strong>${title(f,top,last)}</strong><span>${x?.floorPlans?.[f]?'تم رفع المخطط':'لا يوجد مخطط مرفوع'}</span><button type="button" class="editor-upload-floor" data-floor="${f}">${x?.floorPlans?.[f]?'تغيير المخطط':'رفع المخطط'}</button></div>`}).join('')}</div></section>`:''}</div></div>`,v=>{
  const next=structuredClone(data),i=x?data.indexOf(p):data.length
- const {layout,removed}=plan(x,Array.from({length:+v.floors},(_,j)=>+v['level'+j]),!!v.annex)
- if(removed.length&&!confirm('سيؤدي تقليل العدد إلى حذف الوحدات المتاحة التالية وبياناتها نهائيًا: '+removed.map(u=>u.n).join('، ')+' . هل تؤكد الحذف؟'))return Promise.reject(Error('أُلغي الحذف ولم تتغير بيانات المشروع.'))
- next[i]={...x,id:v.id.trim(),name:v.name.trim(),district:v.district.trim(),map:v.map.trim(),...layout}
+  const {layout,removed}=plan(x,Array.from({length:+v.floors},(_,j)=>+v['level'+j]),!!v.annex)
+  const droppedPlans=Object.keys(x?.floorPlans||{}).map(Number).filter(f=>f>layout.floors)
+  if((removed.length||droppedPlans.length)&&!confirm('سيؤدي تقليل الأدوار إلى حذف '+(removed.length?'الوحدات المتاحة '+removed.map(u=>u.n).join('، '):'')+(removed.length&&droppedPlans.length?' و ':'')+(droppedPlans.length?'مخططات الأدوار '+droppedPlans.join('، '):'')+'. هل تؤكد؟'))return Promise.reject(Error('أُلغي التغيير ولم تتغير البيانات.'))
+   const floorPlans=Object.fromEntries(Object.entries(x?.floorPlans||{}).filter(([f])=>+f<=layout.floors))
+   next[i]={...(x||{}),floorPlans,id:v.id.trim(),name:v.name.trim(),district:v.district.trim(),map:v.map.trim(),...layout}
  return commit(next,i)
  })
  const {floors,annex:box}=form.elements
@@ -135,13 +140,27 @@ function project(x){
  if(!floors.value||!floors.validity.valid)return
  const n=+floors.value
  $('#levels').innerHTML=Array.from({length:n},(_,j)=>{
- counts[j]??=4
+  if(counts[j]===undefined)counts[j]=4
  return field('level'+j,title(j+1,n,box.checked)+' · '+(box.checked&&j===n-1?'عدد الملحقات':'عدد الشقق'),counts[j],'number','required min=0 max=2000')
  }).join('')
  $('#levels').querySelectorAll('input').forEach((el,j)=>el.oninput=()=>{counts[j]=+el.value;sum()})
  sum()
  }
- floors.oninput=draw;box.onchange=draw;draw()
+  floors.oninput=()=>{if(floors.value&&floors.validity.valid&&+floors.value<=200){draw();refreshFloorPlans();form.querySelector('.editor-preview').removeAttribute('hidden')}else{$('#levels').replaceChildren();$('#total').textContent='أدخل عدد أدوار صحيحًا بين 1 و200';form.querySelector('.editor-preview').setAttribute('hidden','')}};box.onchange=()=>{draw();refreshFloorPlans();form.querySelector('.editor-preview').removeAttribute('hidden')};draw()
+  function refreshFloorPlans(){
+   const panel=form.querySelector('.editor-floor-plans')
+   if(!panel)return
+   panel.innerHTML=Array.from({length:+floors.value},(_,j)=>{const f=j+1;return `<div class="editor-floor-plan-row"><strong>${title(f,+floors.value,box.checked)}</strong><span>${x?.floorPlans?.[f]?'تم رفع المخطط':'لا يوجد مخطط مرفوع'}</span><button type="button" class="editor-upload-floor" data-floor="${f}">${x?.floorPlans?.[f]?'تغيير المخطط':'رفع المخطط'}</button></div>`}).join('')
+   bindFloorUploads()
+  }
+  function bindFloorUploads(){form.querySelectorAll('.editor-upload-floor').forEach(button=>button.onclick=()=>{
+   const f=+button.dataset.floor
+   if(f>height(x||p)){notify('احفظ هيكل الأدوار أولًا قبل رفع مخطط دور جديد');return}
+   const picker=document.createElement('input');picker.type='file';picker.accept='.png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf'
+   picker.onchange=async()=>{const file=picker.files[0];if(!file)return;button.disabled=true;try{const url=await uploadPlan(file,'floor',f);const next=structuredClone(data),i=data.indexOf(p);next[i].floorPlans={...next[i].floorPlans,[f]:url};await commit(next,i);notify('تم رفع مخطط الدور وربطه بالمشروع')}catch(error){notify(error.message)}finally{button.disabled=false}}
+   picker.click()
+  })}
+  bindFloorUploads()
 }
 function patternFields(u){
  const matches=matchingUnits(p,u)
