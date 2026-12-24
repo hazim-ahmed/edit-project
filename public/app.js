@@ -77,23 +77,24 @@ function rows(){
   document.querySelectorAll('.unit').forEach(el=>el.onclick=()=>unit(p.units.find(u=>u.n===+el.dataset.n)))
   document.querySelectorAll('.floor-upload').forEach(el=>el.onclick=()=>floorPlan(+el.dataset.floor))
 }
-function floorPlan(f){
- modal('مخطط '+title(f,height(p),annex(p)),planInput('ملف مخطط الدور','plan',p.floorPlans?.[f]),async()=>{
-  const file=form.elements.plan.files[0]
-  if(!file)throw Error('اختر ملف المخطط أولاً')
-  const url=await uploadPlan(file,'floor',f)
-  const next=structuredClone(data),i=data.indexOf(p)
-  next[i].floorPlans={...next[i].floorPlans,[f]:url}
-  await commit(next,i)
- },'رفع وربط المخطط')
-}
+  function floorPlan(f){
+   modal('مخطط '+title(f,height(p),annex(p)),planInput('ملف مخطط الدور','plan',p.floorPlans?.[f]),async()=>{
+    const file=form.elements.plan.files[0]
+    if(!file)throw Error('اختر ملف المخطط أولاً')
+    const next=structuredClone(data),i=data.indexOf(p)
+    const url=await uploadPlan(file,'floor',f)
+    next[i].floorPlans={...next[i].floorPlans,[f]:url}
+    if(!valid(next))throw Error('تم رفع المخطط ولكن تعذر ربطه؛ راجع بيانات المشروع والدور ثم أعد المحاولة.')
+    try{await commit(next,i)}catch(err){throw Error('تم رفع المخطط ولكن تعذر حفظ البيانات؛ الملف قد يبقى دون ربط. '+err.message)}
+   },'رفع وربط المخطط')
+  }
 const rooms=n=>n===1?'غرفة واحدة':n===2?'غرفتان':n+' '+(n<=10?'غرف':'غرفة')
 search.oninput=rows
 function select(x){p=x;filter=-1;search.value='';history.replaceState(null,'','?project='+encodeURIComponent(p.id));render()}
 $('#projects').onchange=e=>select(data[e.target.selectedIndex])
 $('#share').onclick=async()=>{const link=location.origin+'/?project='+encodeURIComponent(p.id);try{await navigator.clipboard.writeText(link);notify('تم نسخ رابط العرض فقط')}catch{prompt('رابط العرض',link)}}
 function modal(title,fields,save,label='حفظ'){
-  form.innerHTML='<header class="editor-modal-head"><div class="editor-modal-title-group"><span class="editor-kicker">أبراج الرفاهية · محرر المشروع</span><h2 class="editor-modal-title">'+title+'</h2></div><span id="saving-status-pill" class="editor-saving-pill" hidden>جاري الحفظ...</span><button type="button" class="editor-close" aria-label="إغلاق">×</button></header><div class="editor-modal-content">'+fields+'</div><div id="error" role="alert"></div><footer class="line editor-modal-actions">'+(save?'<button type="submit" class="primary" id="form-save-btn"><span id="form-save-text">'+label+'</span></button>':'')+'<button type="button" class="editor-cancel">إلغاء</button></footer>'
+  form.innerHTML='<header class="editor-modal-head"><div class="editor-modal-title-group"><span class="editor-kicker">أبراج الرفاهية · محرر المشروع</span><h2 class="editor-modal-title">'+esc(title)+'</h2></div><span id="saving-status-pill" class="editor-saving-pill" hidden>جاري الحفظ...</span><button type="button" class="editor-close" aria-label="إغلاق">×</button></header><div class="editor-modal-content">'+fields+'</div><div id="error" role="alert"></div><footer class="line editor-modal-actions">'+(save?'<button type="submit" class="primary" id="form-save-btn"><span id="form-save-text">'+label+'</span></button>':'')+'<button type="button" class="editor-cancel">إغلاق</button></footer>'
   form.querySelectorAll('.editor-close,.editor-cancel').forEach(button=>button.onclick=()=>dialog.close())
   form.onsubmit=async e=>{e.preventDefault();if(!save)return
   const values=Object.fromEntries(new FormData(form))
@@ -206,8 +207,9 @@ function project(x){
   function bindFloorUploads(){form.querySelectorAll('.editor-upload-floor').forEach(button=>button.onclick=()=>{
     const f=+button.dataset.floor
     if(f>height(x||p)){notify('احفظ هيكل الأدوار أولًا قبل رفع مخطط دور جديد');return}
+    if(form.elements.floors&&+form.elements.floors.value!==height(x||p)){notify('احفظ تغييرات عدد الأدوار أولًا، ثم ارفع مخطط الدور');return}
     const picker=document.createElement('input');picker.type='file';picker.accept='.png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf'
-    picker.onchange=async()=>{const file=picker.files[0];if(!file)return;button.disabled=true;try{const url=await uploadPlan(file,'floor',f);const next=structuredClone(data),i=data.indexOf(p);next[i].floorPlans={...next[i].floorPlans,[f]:url};if(x)x.floorPlans={...x.floorPlans,[f]:url};await commit(next,i);refreshFloorPlans();notify('تم رفع مخطط الدور وربطه بالمشروع')}catch(error){notify(error.message)}finally{button.disabled=false}}
+    picker.onchange=async()=>{const file=picker.files[0];if(!file)return;button.disabled=true;let uploaded=false;try{const next=structuredClone(data),i=data.indexOf(p);const url=await uploadPlan(file,'floor',f);uploaded=true;next[i].floorPlans={...next[i].floorPlans,[f]:url};if(!valid(next))throw Error('تم رفع المخطط ولكن تعذر ربطه؛ راجع بيانات المشروع والدور ثم أعد المحاولة.');await commit(next,i);if(x)x.floorPlans={...x.floorPlans,[f]:url};refreshFloorPlans();notify('تم رفع مخطط الدور وربطه بالمشروع')}catch(error){notify(uploaded?'تم رفع المخطط ولكن تعذر حفظ البيانات؛ الملف قد يبقى دون ربط. '+error.message:error.message)}finally{button.disabled=false}}
     picker.click()
   })}
   bindFloorUploads()
@@ -251,21 +253,24 @@ function bindPattern(){
  function unit(u){
   if(!key)return modal('وحدة '+u.n,`<strong>${labels[u.s]}</strong><div>${esc(p.name)} · ${title(u.f,height(p),annex(p))}</div><div>${esc(u.d)}</div><div>${u.a} م² · ${rooms(u.r)}${u.roof?" · سطح "+u.roof+" م²":""}</div>${planLink(u.plan,'عرض مخطط الوحدة')}${planLink(p.floorPlans?.[u.f],'عرض مخطط الدور')}`)
  const i=data.indexOf(p),j=u?p.units.indexOf(u):p.units.length
-  modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','list="directions"')+'<datalist id="directions">'+[...new Set([...p.units.map(t=>t.d),...['أمامية','خلفية'].flatMap(side=>['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية'].map(d=>side+' '+d))])].filter(Boolean).map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>'+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 step=any')+field('roof','مساحة السطح بالمتر المربع (اختياري)',u?.roof,'number','min=0.01 step=any')+field('r','عدد الغرف',u?.r,'number')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+planInput('مخطط الوحدة (اختياري)','plan',u?.plan)+patternFields(u)+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),async v=>{
+  modal(u?'تعديل وحدة '+u.n:'إضافة وحدة',field('n','رقم الوحدة',u?.n??Math.max(0,...p.units.map(t=>t.n))+1,'number','required min=1 max=99999')+'<label>الدور<select name="f">'+repeat(height(p),j=>'<option value="'+(j+1)+'" '+(u?.f===j+1?'selected':'')+'>'+title(j+1,height(p),annex(p))+'</option>')+'</select></label>'+field('d','الواجهة',u?.d,'text','list="directions"')+'<datalist id="directions">'+[...new Set([...p.units.map(t=>t.d),...['أمامية','خلفية'].flatMap(side=>['شمالية','جنوبية','شرقية','غربية','شمالية شرقية','شمالية غربية','جنوبية شرقية','جنوبية غربية'].map(d=>side+' '+d))])].filter(Boolean).map(d=>'<option value="'+esc(d)+'"></option>').join('')+'</datalist>'+field('a','المساحة بالمتر المربع',u?.a,'number','required min=0.01 max=100000 step=any')+field('roof','مساحة السطح بالمتر المربع (اختياري)',u?.roof,'number','min=0.01 max=100000 step=any')+field('r','عدد الغرف',u?.r,'number','required min=1 max=100')+'<label>الحالة<select name="s">'+labels.map((l,k)=>`<option value="${k}" ${k===u?.s?'selected':''}>${l}</option>`).join('')+'</select></label>'+planInput('مخطط الوحدة (اختياري)','plan',u?.plan)+patternFields(u)+(u?'<label><span><input type="checkbox" name="remove"> حذف هذه الوحدة عند الحفظ</span></label>':''),async v=>{
  const next=structuredClone(data)
  next[i].floors=height(p);next[i].annex=annex(p)
+ let uploaded=null
  if(v.remove)next[i].units.splice(j,1)
   else {
    const file=form.elements.plan.files[0]
-   const uploaded=file?await uploadPlan(file,'unit',+v.n):null
-   next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,...(v.roof?{roof:+v.roof}:{}),r:+v.r,d:v.d.trim(),s:+v.s,...(uploaded||u?.plan?{plan:uploaded||u.plan}:{})}
+   next[i].units[j]={n:+v.n,f:+v.f,a:+v.a,...(v.roof?{roof:+v.roof}:{}),r:+v.r,d:v.d.trim(),s:+v.s,...(u?.plan?{plan:u.plan}:{})}
+   if(!valid(next))throw Error('راجع البيانات وتأكد من عدم تكرار رقم المشروع أو الوحدة ومن أن رابط الموقع يبدأ بـ https://')
+   uploaded=file?await uploadPlan(file,'unit',+v.n):null
+   if(uploaded)next[i].units[j].plan=uploaded
   }
  const selected=new Set(new FormData(form).getAll('match').map(Number))
  if(selected.size&&!v.remove&&u&&u.n===+v.n&&u.f===+v.f){
   if(!confirm('سيتم استبدال '+(v.specs==='all'?'الواجهة والمساحة وعدد الغرف':'الواجهة')+' في الوحدات '+[...selected].join('، ')+' دون تغيير حالاتها. هل تريد المتابعة؟'))throw Error('لم يتم الحفظ. يمكنك تعديل اختيارك.')
   copySpecs(next[i],next[i].units[j],selected,v.specs==='all')
  }
- return commit(next,i)
+  try{return await commit(next,i)}catch(err){if(uploaded)throw Error('تم رفع المخطط ولكن تعذر حفظ البيانات؛ الملف قد يبقى دون ربط. '+err.message);throw err}
  })
  bindPattern()
 }

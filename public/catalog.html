@@ -19,13 +19,15 @@
       <div class="content">
         <section class="summary" aria-label="ملخص المشروع"><div><p class="eyebrow">كتالوج الوحدات</p><h2 id="project-title">جميع المشاريع</h2><p id="district-label">مشاريع سكنية في جدة</p></div><a id="project-plan" class="plan-link" href="/" hidden>عرض مخطط المشروع ←</a></section>
         <div id="status-filters" class="stats" role="group" aria-label="تصفية حسب الحالة"></div>
-        <section class="filters" aria-label="خيارات البحث"><div class="filters-heading"><h2>تصفية النتائج</h2><button id="reset" type="button">إعادة ضبط ↺</button></div><div class="filter-fields">
+        <p id="stats-scope" class="stats-scope"></p>
+        <section class="filters" aria-label="خيارات البحث"><div class="filters-heading"><h2>تصفية النتائج</h2><button id="reset" type="button">إعادة ضبط ↺</button></div><p class="filter-hint">ابدأ باختيار مشروع، ثم ضيّق النتائج حسب احتياجك. لا تظهر الأسعار حالياً؛ تواصل معنا لمعرفة السعر والتوفر النهائي.</p><div class="filter-fields">
           <label>رقم الوحدة<input id="unit-search" type="search" inputmode="numeric" placeholder="ابحث برقم الوحدة"></label>
           <label>الدور<select id="floor"><option value="">كل الأدوار</option></select></label>
           <label>عدد الغرف<select id="rooms"><option value="">الكل</option></select></label>
-          <label>المساحة من (م²)<input id="area-min" type="number" min="0" step="any" placeholder="من"></label>
-          <label>المساحة إلى (م²)<input id="area-max" type="number" min="0" step="any" placeholder="إلى"></label>
-        </div></section>
+          <!-- type=number لا يقبل الأرقام العربية/الهندية (٠-٩) في معظم المتصفحات؛ الإدخال بالأرقام اللاتينية فقط. -->
+          <label>المساحة من (م²)<input id="area-min" type="number" min="0" step="any" placeholder="من" aria-describedby="area-error"></label>
+          <label>المساحة إلى (م²)<input id="area-max" type="number" min="0" step="any" placeholder="إلى" aria-describedby="area-error"></label>
+        </div><p id="area-error" class="field-error" role="alert" hidden>الحد الأدنى للمساحة أكبر من الحد الأقصى. عدّل القيمتين ليظهر الناتج.</p></section>
         <div class="results-head"><div><h2>الوحدات السكنية</h2><p id="result-count" role="status" aria-live="polite">جارٍ التحميل…</p><p id="data-source" class="data-source"></p></div><div class="view-switch" role="group" aria-label="طريقة العرض"><button type="button" data-view="cards" aria-pressed="true">بطاقات</button><button type="button" data-view="list" aria-pressed="false">قائمة</button></div></div>
         <div id="units" class="units" aria-live="polite"></div>
       </div>
